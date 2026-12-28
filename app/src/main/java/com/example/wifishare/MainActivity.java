@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
     private void connect(String ssid, boolean wpa, String password) {
         WifiConfiguration c = new WifiConfiguration();
         c.SSID = "\"" + ssid + "\"";
-        if (wpa) c.preSlaredKey = "\"" + password + "\"";
+        if (wpa) c.preSharedKey = "\"" + password + "\"";
         else c.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);
         int id = wifi.addNetwork(c);
         if (id < 0) { toast("Android refused (maybe already saved). Use Wi-Fi settings."); return; }

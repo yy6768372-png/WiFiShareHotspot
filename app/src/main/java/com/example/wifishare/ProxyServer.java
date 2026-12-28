@@ -4,18 +4,14 @@ import android.content.Context;
 import android.net.Network;
 import java.io.*;
 import java.net.*;
-import java.util.*;
 import java.util.concurrent.*;
 
-/** HTTP/HTTPS proxy that listens only on the Wi-Fi Direct side and exits through Wi-Fi only. */
 class ProxyServer {
     static final String HOST = "192.168.49.1";
     static final int PORT = 8282;
     private final Context context;
-    private final Semaphore slots = new Semaphore(64);
-    private final Set<Socket> open = Collections.newSetFromMap(new ConcurrentHashMap<Socket, Boolean>());
-    private final Map<String, Long> clients = new ConcurrentHashMap<>();
     private volatile ServerSocket server;
+    private final ExecutorService pool = Executors.newCachedThreadPool();
 
     ProxyServer(Context c) { context = c; }
 
@@ -26,12 +22,83 @@ class ProxyServer {
             s.setReuseAddress(true);
             s.bind(new InetSocketAddress(HOST, PORT));
             server = s;
-            new Thread(() -> accept(s)).start();
+            pool.execute(() -> {
+                while (!s.isClosed()) {
+                    try {
+                        final Socket client = s.accept();
+                        pool.execute(() -> handle(client));
+                    } catch (IOException e) { break; }
+                }
+            });
             return true;
         } catch (IOException e) { return false; }
     }
 
-    private void accept(ServerSocket s) {
-        while (!s.isClosed()) {
-            try {
-                Socket c = sÿ¹ÁÐ ¤ì(¥ Í±½ÑÌ¹ÑÉåÅÕ¥É ¤¤ì¹±½Í ¤ì½¹Ñ¥¹Õìô(±¥¹ÑÌ¹ÁÕÐ¡¹Ñ%¹ÑÉÍÌ ¤¹Ñ!½ÍÑÉÍÌ ¤°MåÍÑ´¹ÕÉÉ¹ÑQ¥µ5¥±±¥Ì ¤¤ì(¹ÜQ¡É  ¤´øìÑÉäì¡¹±¡¤ìô¥¹±±äìÍ±½ÑÌ¹É±Í ¤ìôô¤¹ÍÑÉÐ ¤ì(ôÑ ¡%=áÁÑ¥½¸¥¹½É¤ìô(ô(ô((ÁÉ¥ÙÑÙ½¥¡¹±¡M½­Ð±¥¹Ð¤ì(M½­ÐÉµ½Ñô¹Õ±°ì(½Á¸¹¡±¥¹Ð¤ì(ÑÉäì(±¥¹Ð¹ÍÑM½Q¥µ½ÕÐ ÄÔÀÀÀ¤ì(%¹ÁÕÑMÑÉ´¥¸ô¹Ü	ÕÉ%¹ÁÕÑMÑÉ´¡±¥¹Ð¹Ñ%¹ÁÕÑMÑÉ´ ¤¤ì(MÑÉ¥¹	Õ¥±È¡ô¹ÜMÑÉ¥¹	Õ¥±È ¤ì(Ý¡¥±¡¡¹¥¹á= qÉq¹qÉq¸¤ðÀ¤ì(¥¹Ðô¥¸¹É ¤ì(¥¡ðÀñð¡¹±¹Ñ  ¤øÄØÌàÐ¤ÉÑÕÉ¸ì(¡¹ÁÁ¹ ¡¡È¤¤ì(ô(MÑÉ¥¹mt±¥¹Ìô¡¹Ñ½MÑÉ¥¹ ¤¹ÍÁ±¥Ð qÉq¸¤ì(MÑÉ¥¹mt¥ÉÍÐô±¥¹ÍlÁt¹ÍÁ±¥Ð ¤ì(¥¡¥ÉÍÐ¹±¹Ñ ôÌ¤ÉÑÕÉ¸ì(½½±¸ÑÕ¹¹°ô¥ÉÍÑlÁt¹ÅÕ±Ì =99P¤ì(UI$ÕÉ¤ô¹ÜUI$¡ÑÕ¹¹°ü¡ÑÑÁÌè¼¼¬¥ÉÍÑlÅtè¥ÉÍÑlÅt¤ì(¥¡ÕÉ¤¹Ñ!½ÍÐ ¤ôô¹Õ±°¤ÉÑÕÉ¸ì(¥¹ÐÁ½ÉÐôÕÉ¤¹ÑA½ÉÐ ¤øÀüÕÉ¤¹ÑA½ÉÐ ¤èÑÕ¹¹°üÐÐÌèàÀì((9ÑÝ½É¬Ý¥¤ôM¡ÉMÉÙ¥¹Ý¥¥9ÑÝ½É¬¡½¹ÑáÐ¤ì(¥¡Ý¥¤ôô¹Õ±°¤ÉÑÕÉ¸ì¼¼¹ÙÈ±°¬Ñ¼µ½¥±Ñ(%¹ÑÉÍÌÑÉÐôÝ¥¤¹Ñ	å9µ¡ÕÉ¤¹Ñ!½ÍÐ ¤¤ì(¥¡ÑÉÐ¹¥Í1½½Á­ÉÍÌ ¤ñðÑÉÐ¹¥Í¹å1½±ÉÍÌ ¤(ñðÑÉÐ¹Ñ!½ÍÑÉÍÌ ¤¹ÍÑÉÑÍ]¥Ñ  ÄäÈ¸ÄØà¸Ðä¸¤¤ÉÑÕÉ¸ì(Éµ½ÑôÝ¥¤¹ÑM½­ÑÑ½Éä ¤¹ÉÑM½­Ð ¤ì(½Á¸¹¡Éµ½Ñ¤ì(Éµ½Ñ¹½¹¹Ð¡¹Ü%¹ÑM½­ÑÉÍÌ¡ÑÉÐ°Á½ÉÐ¤°ÄÀÀÀÀ¤ì(±¥¹Ð¹ÍÑM½Q¥µ½ÕÐ ØÀÀÀÀÀ¤ì(Éµ½Ñ¹ÍÑM½Q¥µ½ÕÐ ØÀÀÀÀÀ¤ì((=ÕÑÁÕÑMÑÉ´½ÕÐôÉµ½Ñ¹Ñ=ÕÑÁÕÑMÑÉ´ ¤ì(¥¡ÑÕ¹¹°¤ì(±¥¹Ð¹Ñ=ÕÑÁÕÑMÑÉ´ ¤¹ÝÉ¥Ñ !QQ@¼Ä¸ÄÈÀÀ½¹¹Ñ¥½¸ÍÑ±¥Í¡qÉq¹qÉq¸¹Ñ	åÑÌ %M<´ààÔä´Ä¤¤ì(ô±Íì(MÑÉ¥¹ÁÑ ôÕÉ¤¹ÑIÝAÑ  ¤ôô¹Õ±°ñðÕÉ¤¹ÑIÝAÑ  ¤¹¥ÍµÁÑä ¤ü¼èÕÉ¤¹ÑIÝAÑ  ¤ì(¥¡ÕÉ¤¹ÑIÝEÕÉä ¤ô¹Õ±°¤ÁÑ ¬ôü¬ÕÉ¤¹ÑIÝEÕÉä ¤ì(MÑÉ¥¹	Õ¥±ÈÉÄô¹ÜMÑÉ¥¹	Õ¥±È¡¥ÉÍÑlÁt¬¬ÁÑ ¬¬¥ÉÍÑlÉt¬qÉq¸¤ì(½È¡¥¹Ð¤ôÄì¤ð±¥¹Ì¹±¹Ñ ì¤¬¬¤ì(MÑÉ¥¹°ô±¥¹Ím¥t¹Ñ½1½ÝÉÍ¡1½±¹I==P¤ì(¥ °¹ÍÑÉÑÍ]¥Ñ  ÁÉ½áä´¤°¹ÍÑÉÑÍ]¥Ñ  ½¹¹Ñ¥½¸è¤¤(ÉÄ¹ÁÁ¹¡±¥¹Ím¥t¤¹ÁÁ¹ qÉq¸¤ì(ô(ÉÄ¹ÁÁ¹ ½¹¹Ñ¥½¸è±½ÍqÉq¹qÉq¸¤ì(½ÕÐ¹ÝÉ¥Ñ¡ÉÄ¹Ñ½MÑÉ¥¹ ¤¹Ñ	åÑÌ %M<´ààÔä´Ä¤¤ì(ô(¥¹°M½­ÐÈôÉµ½Ñì(¹ÜQ¡É  ¤´øì(ÑÉäìÁ¥Á¡È¹Ñ%¹ÁÕÑMÑÉ´ ¤°±¥¹Ð¹Ñ=ÕÑÁÕÑMÑÉ´ ¤¤ìô(Ñ ¡%=áÁÑ¥½¸¥¹½É¤ìô(±½Í¡È¤ì±½Í¡±¥¹Ð¤ì(ô¤¹ÍÑÉÐ ¤ì(Á¥Á¡¥¸°½ÕÐ¤ì(ôÑ ¡áÁÑ¥½¸¥¹½É¤ì(ô¥¹±±äì(±½Í¡±¥¹Ð¤ì(¥¡Éµ½Ñô¹Õ±°¤±½Í¡Éµ½Ñ¤ì(ô(ô((ÁÉ¥ÙÑÙ½¥Á¥Á¡%¹ÁÕÑMÑÉ´¥¸°=ÕÑÁÕÑMÑÉ´½ÕÐ¤Ñ¡É½ÝÌ%=áÁÑ¥½¸ì(åÑmtÕô¹ÜåÑlàÄäÉtì(½È¡¥¹Ð¸ì¡¸ô¥¸¹É¡Õ¤¤ô´Äì¤ì½ÕÐ¹ÝÉ¥Ñ¡Õ¤ì(ô((ÁÉ¥ÙÑÙ½¥±½Í¡M½­ÐÌ¤ì(½Á¸¹Éµ½Ù¡Ì¤ì(ÑÉäìÌþæ6Æ÷6R²Ò6F6ôW6WFöâvæ÷&VB²Ð¢Ð ¢7G&ær&V6VçD6ÆVçG2°¢7G&æt'VÆFW"2ÒæWr7G&æt'VÆFW"°¢f÷"ÖäVçG'Å7G&ærÂÆöæsâR¢6ÆVçG2æVçG'6WB¢b77FVÒæ7W'&VçEFÖTÖÆÆ2ÒRævWEfÇVRÂ#2æVæB%ÆâÒ"æVæBRævWD¶W°¢&WGW&â2æÆVæwFÓÒò"æöæR"¢2çFõ7G&ær°¢Ð ¢föB7F÷°¢G'²b6W'fW"ÒçVÆÂ6W'fW"æ6Æ÷6R²Ò6F6ôW6WFöâvæ÷&VB²Ð¢6W'fW"ÒçVÆÃ°¢f÷"6ö6¶WB2¢÷Vâ6Æ÷6R2°¢6ÆVçG2æ6ÆV"°¢Ð§Ð
+    private void handle(Socket client) {
+        Socket remote = null;
+        try {
+            client.setSoTimeout(15000);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(client.getInputStream(), "ISO-8859-1"));
+            String first = reader.readLine();
+            if (first == null) return;
+            String[] parts = first.split(" ");
+            if (parts.length != 3) return;
+            boolean connect = "CONNECT".equalsIgnoreCase(parts[0]);
+            URI uri = new URI(connect ? "https://" + parts[1] : parts[1]);
+            if (uri.getHost() == null) return;
+            int port = uri.getPort() > 0 ? uri.getPort() : (connect ? 443 : 80);
+            StringBuilder headers = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                if (!line.toLowerCase().startsWith("proxy-")) headers.append(line).append("\r\n");
+            }
+            Network wifi = ShareService.wifiNetwork(context);
+            if (wifi == null) return;
+            InetAddress address = wifi.getByName(uri.getHost());
+            remote = wifi.getSocketFactory().createSocket();
+            remote.connect(new InetSocketAddress(address, port), 10000);
+            OutputStream out = remote.getOutputStream();
+            if (connect) {
+                client.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n".getBytes("ISO-8859-1"));
+            } else {
+                String path = uri.getRawPath();
+                if (path == null || path.isEmpty()) path = "/";
+                if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
+                out.write((parts[0] + " " + path + " " + parts[2] + "\r\n" + headers + "Connection: close\r\n\r\n").getBytes("ISO-8859-1"));
+            }
+            final Socket target = remote;
+            Thread reply = new Thread(() -> copyQuiet(target, client));
+            reply.start();
+            copy(client, target);
+            reply.join(30000);
+        } catch (Exception ignored) {
+        } finally {
+            close(client);
+            close(remote);
+        }
+    }
+
+    private void copy(Socket from, Socket to) throws IOException {
+        byte[] buffer = new byte[8192];
+        InputStream in = from.getInputStream();
+        OutputStream out = to.getOutputStream();
+        int n;
+        while ((n = in.read(buffer)) != -1) { out.write(buffer, 0, n); out.flush(); }
+    }
+
+    private void copyQuiet(Socket from, Socket to) {
+        try { copy(from, to); } catch (IOException ignored) { }
+    }
+
+    private void close(Socket s) {
+        if (s != null) try { s.close(); } catch (IOException ignored) { }
+    }
+
+    String recentClients() { return " proxy active"; }
+
+    void stop() {
+        try { if (server != null) server.close(); } catch (IOException ignored) { }
+        server = null;
+        pool.shutdownNow();
+    }
+}
